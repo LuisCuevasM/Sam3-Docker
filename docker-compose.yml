@@ -1,0 +1,37 @@
+services:
+
+  sam3:
+    build:
+      context: .
+      dockerfile: Dockerfile.sam3
+    image: sam3-api
+    container_name: sam3
+    runtime: nvidia          # quitar si no hay GPU
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    ports:
+      - "5000:5000"          # expuesto al host para debug
+    volumes:
+      - ./checkpoints:/workspace/sam3/checkpoints:ro
+    networks:
+      - vision-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  grassogen:
+    image: grassogen:latest   # tu imagen existente
+    container_name: grassogen
+    depends_on:
+      sam3:
+        condition: service_healthy
+    environment:
+      - SAM3_URL=http://sam3:5000   # apunta al servicio por nombre
+    networks:
+      - vision-net
+
+networks:
+  vision-net:
+    driver: bridge
